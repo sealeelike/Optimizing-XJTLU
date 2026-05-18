@@ -13,7 +13,7 @@ A [Tampermonkey script](https://www.tampermonkey.net/) that makes the "My Course
 
 ## Network issues
 
-### Access school online service like mailbox and LMC via campus network with a local proxy
+### Access school online service (mailbox, LMC...) via campus network with a local proxy
 
 Ensure that all queries for `*.xjtlu.edu.cn` are routed through a LAN DNS server while connected to the campus network.
 
