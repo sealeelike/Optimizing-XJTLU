@@ -10,3 +10,11 @@ A [Tampermonkey script](https://www.tampermonkey.net/) that makes the "My Course
 | Before | After |
 | :---: | :---: |
 |![](./demo/LMC/myCourses/image.png)|![](./demo/LMC/myCourses/LMC_myCourses.gif) |
+
+## Windows
+
+### Sign in Onedrive with a system proxy on
+
+```powershell
+CheckNetIsolation.exe LoopbackExempt -a -n="Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy"
+```
