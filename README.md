@@ -11,7 +11,17 @@ A [Tampermonkey script](https://www.tampermonkey.net/) that makes the "My Course
 | :---: | :---: |
 |![](./demo/LMC/myCourses/image.png)|![](./demo/LMC/myCourses/LMC_myCourses.gif) |
 
-## Windows
+## Network issues
+
+### Access school online service like mailbox and LMC via campus network with a local proxy
+
+Ensure that all queries for `*.xjtlu.edu.cn` are routed through a LAN DNS server while connected to the campus network.
+
+For Windows users, you can obtain the LAN DNS address/ip by running `nslookup` in the CMD.
+
+Then add a DNS mapping rule into your proxy application.
+
+## Windows OS config
 
 ### Sign in Onedrive with a system proxy on
 
