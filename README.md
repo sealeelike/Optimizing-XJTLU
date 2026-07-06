@@ -4,7 +4,7 @@
 
 ## LMC_myCourses.js
 
-A [Tampermonkey script](https://www.tampermonkey.net/) that makes the "My Courses" interface more hilarious.
+A [Tampermonkey](https://www.tampermonkey.net/) script that makes the "My Courses" interface more hilarious.
 
 [Script](LMC_myCourses.js)
 | Before | After |
@@ -21,10 +21,14 @@ For Windows users, you can obtain the LAN DNS address/ip by running `nslookup` i
 
 Then add a DNS mapping rule into your proxy application.
 
-## Windows OS config
+## Windows OS Tips
 
 ### Sign in Onedrive with a system proxy on
 
 ```powershell
 CheckNetIsolation.exe LoopbackExempt -a -n="Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy"
 ```
+
+## Ubuntu (Linux) OS Tips
+
+### Use Campus Onedrive on Linux via rclone
