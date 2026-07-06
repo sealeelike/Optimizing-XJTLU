@@ -33,9 +33,9 @@ CheckNetIsolation.exe LoopbackExempt -a -n="Microsoft.AAD.BrokerPlugin_cw5n1h2tx
 
 ### Use Campus Onedrive on Linux via rclone
 
-Linux has no official OneDrive client.
-
-Some third-party clients may ask for admin permission from the school.
+Why is it difficult:
+- Linux has no official OneDrive client.
+- Some third-party clients may ask for admin permission from the school.
 
 This path worked for me:
 
