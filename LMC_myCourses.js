@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Learningmall 课程卡片优化
 // @namespace    http://tampermonkey.net/
-// @version      5.3
-// @description  去除彩图，提取代码（大字高亮显示），悬浮菜单，消除下划线，保留原结构安全插入，应用现代UI动画
+// @version      5.4
+// @description  去除彩图，精准提取课程代码并置顶排序，悬浮菜单，消除下划线，保留原结构安全插入，现代UI动画
 // @match        *://core.xjtlu.edu.cn/*
 // @grant        GM_addStyle
 // ==/UserScript==
@@ -10,14 +10,14 @@
 (function() {
     'use strict';
 
-    // 1. 注入全面优化的 CSS
+    // 1. 注入全面优化的 CSS 样式
     GM_addStyle(`
         /* 隐藏顶部的无用 SVG/图片容器 */
         .card-img-top {
             display: none !important;
         }
 
-        /* 整卡基础交互 (保留原结构的 padding/margin，只做动画和阴影) */
+        /* 整卡基础交互 */
         .card.course-card {
             cursor: pointer !important;
             transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
@@ -26,7 +26,7 @@
             will-change: transform, box-shadow;
         }
 
-        /* 🚀 解决悬浮抖动安全区 */
+        /* 解决悬浮抖动安全区 */
         .card.course-card:hover::after {
             content: '';
             position: absolute;
@@ -84,7 +84,7 @@
             color: inherit !important; 
         }
 
-        /* MTH102 醒目大字样式 */
+        /* 醒目大字课程代码样式 (如 SOE203) */
         .custom-course-code {
             font-size: 30px !important;
             font-weight: 800 !important;
@@ -96,7 +96,7 @@
             word-break: break-word;
         }
 
-        /* Engineering Mathematics II 副标题样式 */
+        /* 课程副标题样式 */
         .custom-small-text {
             font-size: 14px !important;
             color: #666 !important;
@@ -107,9 +107,88 @@
         }
     `);
 
+    /**
+     * 基于 XJTLU / Moodle 规范的结构化课程解析器
+     */
+    function parseCourseInfo(rawTitle) {
+        const title = (rawTitle || '').trim();
+        
+        // 核心特征：以 3-4 位字母 + 3-4 位数字开头 (如 SOE203, MTH013, CPT105)
+        const leadingCodeMatch = title.match(/^([A-Za-z]{3,4}\s?[0-9]{3,4})\s*[-_:]\s*(.*)$/);
+        if (!leadingCodeMatch) {
+            return {
+                isCourse: false,
+                courseCode: null,
+                courseName: title
+            };
+        }
+
+        const courseCode = leadingCodeMatch[1].replace(/\s+/g, '').toUpperCase();
+        let rest = leadingCodeMatch[2].trim();
+
+        // 结构化逐段剥离学年和学期元数据（不误伤课程名首字母）
+        while (true) {
+            const metaSegment = rest.match(/^(?:(?:20\d{2}-20\d{2}|\d{4}|\d{2})|S[1-3]|SEM[1-3]|Semester\s*[1-3])\s*[-_:]\s*(.*)$/i);
+            if (metaSegment) {
+                rest = metaSegment[1].trim();
+            } else {
+                break;
+            }
+        }
+
+        return {
+            isCourse: true,
+            courseCode: courseCode,
+            courseName: rest || title
+        };
+    }
+
+    /**
+     * 卡片排序：课程代码升序置顶，非标准课程项排在最后
+     */
+    function sortCards() {
+        const decks = document.querySelectorAll('[data-region="card-deck"], .card-grid');
+        decks.forEach(deck => {
+            const colElements = Array.from(deck.children).filter(child => child.querySelector('.card.course-card'));
+            if (colElements.length === 0) return;
+
+            colElements.forEach((col, idx) => {
+                if (!col.hasAttribute('data-original-index')) {
+                    col.setAttribute('data-original-index', idx);
+                }
+            });
+
+            colElements.sort((a, b) => {
+                const titleA = a.querySelector('a.coursename .multiline')?.getAttribute('title') || a.querySelector('a.coursename')?.innerText || '';
+                const titleB = b.querySelector('a.coursename .multiline')?.getAttribute('title') || b.querySelector('a.coursename')?.innerText || '';
+
+                const infoA = parseCourseInfo(titleA);
+                const infoB = parseCourseInfo(titleB);
+
+                // 1. 都有课程代码：按课程代码升序排序
+                if (infoA.isCourse && infoB.isCourse) {
+                    return infoA.courseCode.localeCompare(infoB.courseCode);
+                }
+                // 2. 有代码的排在无代码的前面
+                if (infoA.isCourse && !infoB.isCourse) return -1;
+                if (!infoA.isCourse && infoB.isCourse) return 1;
+
+                // 3. 都没有代码的按原有相对顺序排序
+                const idxA = parseInt(a.getAttribute('data-original-index') || '0', 10);
+                const idxB = parseInt(b.getAttribute('data-original-index') || '0', 10);
+                return idxA - idxB;
+            });
+
+            colElements.forEach(col => deck.appendChild(col));
+        });
+    }
+
+    /**
+     * 优化卡片视图与交互
+     */
     function optimizeCards() {
         const cards = document.querySelectorAll('.card.course-card:not([data-optimized="true"])');
-        if (cards.length === 0) return; 
+        if (cards.length === 0) return;
 
         cards.forEach(card => {
             const link = card.querySelector('a.coursename');
@@ -125,30 +204,21 @@
                 fullText = link.innerText.trim();
             }
 
-            // 【修复核心1】避开转义坑，使用 [0-9] 替代 \\d，彻底解决匹配失败问题
-            const match = fullText.match(/([A-Za-z]{3}[0-9]{3})/);
+            const info = parseCourseInfo(fullText);
 
-            if (match) {
-                const courseCode = match[1]; // 比如 MTH102
-                // 剔除杂项，留下纯粹的课程名称
-                const courseName = fullText.replace(courseCode, '').replace(/^[-_ \t0-9S]+/, '').trim(); 
-
-                // 如果还没注入过，才注入，防止重复
+            if (info.isCourse) {
                 if (!card.querySelector('.custom-course-code')) {
                     const codeDiv = document.createElement('div');
                     codeDiv.className = 'custom-course-code';
-                    codeDiv.innerText = courseCode;
+                    codeDiv.innerText = info.courseCode;
 
                     if (titleSpan) {
-                        // 【修复核心2】不再暴力清空 innerHTML！保留原本的 span，只修改文字并加上副标题样式
-                        titleSpan.innerText = courseName;
+                        titleSpan.innerText = info.courseName;
                         titleSpan.classList.add('custom-small-text');
                         
-                        // 去除省略号截断，让其自然换行
                         const textContainer = card.querySelector('.text-truncate');
                         if (textContainer) textContainer.classList.remove('text-truncate');
 
-                        // 将大字安全地插在副标题前面，保留 Moodle 原生排版高度
                         titleSpan.parentNode.insertBefore(codeDiv, titleSpan);
                     } else {
                         link.insertBefore(codeDiv, link.firstChild);
@@ -156,6 +226,7 @@
                 }
             } else {
                 if (titleSpan) {
+                    titleSpan.innerText = info.courseName;
                     titleSpan.classList.add('custom-small-text');
                     const textContainer = card.querySelector('.text-truncate');
                     if (textContainer) textContainer.classList.remove('text-truncate');
@@ -164,13 +235,13 @@
 
             card.title = fullText;
 
-            // 处理底部悬浮
+            // 处理底部悬浮操作按钮
             const footerContainer = card.querySelector('.d-flex.align-items-start:has(.card-footer)') || card.querySelector('.card-footer');
             if (footerContainer) {
                 footerContainer.classList.add('custom-popup-footer');
             }
 
-            // 点击跳转
+            // 点击卡片直接跳转
             card.addEventListener('click', function(e) {
                 if (e.target.closest('.custom-popup-footer') ||
                     e.target.closest('[data-region="favourite-icon"]')) {
@@ -181,6 +252,9 @@
 
             card.setAttribute('data-optimized', 'true');
         });
+
+        // 应用自定义排序
+        sortCards();
     }
 
     let debounceTimer = null;
@@ -188,11 +262,11 @@
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(() => {
             optimizeCards();
-        }, 200);
+        }, 150);
     });
 
     observer.observe(document.body, { childList: true, subtree: true });
 
-    setTimeout(optimizeCards, 300);
+    setTimeout(optimizeCards, 200);
 
 })();
