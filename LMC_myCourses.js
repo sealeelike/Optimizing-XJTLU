@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Learningmall 课程卡片优化
 // @namespace    http://tampermonkey.net/
-// @version      5.4
+// @version      5.5
 // @description  去除彩图，精准提取课程代码并置顶排序，悬浮菜单，消除下划线，保留原结构安全插入，现代UI动画
 // @match        *://core.xjtlu.edu.cn/*
 // @grant        GM_addStyle
@@ -10,9 +10,18 @@
 (function() {
     'use strict';
 
-    // 1. 注入全面优化的 CSS 样式
-    GM_addStyle(`
-        /* 隐藏顶部的无用 SVG/图片容器 */
+    if (location.pathname === '/course/section.php') {
+        GM_addStyle(`
+            #theme_boost-drawers-courseindex .drawercontent {
+                overscroll-behavior-y: contain !important;
+            }
+        `);
+        return;
+    }
+
+    if (location.pathname !== '/my/courses.php') return;
+
+    GM_addStyle(`        /* 隐藏顶部的无用 SVG/图片容器 */
         .card-img-top {
             display: none !important;
         }
